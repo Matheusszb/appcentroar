@@ -1,0 +1,14 @@
+{
+  "name": "Centro Ar Climatização — Agenda de Serviços",
+  "short_name": "Centro Ar",
+  "description": "Gestão interna de agendamentos e atendimentos",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f8fc",
+  "theme_color": "#071b36",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
