@@ -6,7 +6,7 @@ PWA interno para gerenciar agendamentos, clientes, equipamentos, fotos, ordens d
 
 1. Crie um **projeto exclusivo** na sua conta Supabase.
 2. No **SQL Editor**, execute [supabase/setup.sql](supabase/setup.sql) uma vez. A migração cria tabelas, índices, regras RLS e o bucket privado `service-photos`.
-3. Em **Authentication → Providers → Email**, desative o cadastro público de usuários. Não há tela de cadastro no app.
+3. Em **Authentication → Sign In / Providers → User Signups**, desative **Allow new users to sign up**. Não há tela de cadastro no app.
 4. Em **Authentication → Users**, crie o usuário administrativo com e-mail e senha. Copie o UUID dele.
 5. No **SQL Editor**, execute `insert into public.admins (user_id) values ('UUID-DO-USUARIO');` trocando pelo UUID real. Repita para cada administrador autorizado.
 6. Em **Authentication → URL Configuration**, configure o domínio da Vercel como Site URL e Redirect URL. Para desenvolvimento, adicione também `http://localhost:3000/**`.
