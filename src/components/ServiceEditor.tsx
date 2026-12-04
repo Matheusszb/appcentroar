@@ -36,7 +36,7 @@ const financeFields: [keyof Finance, string][] = [
 
 export default function ServiceEditor({ service, clients, settings, photos, initialDate, onClose, onSaved, onDelete, onDuplicate, notify }: Props) {
   const [form, setForm] = useState<Partial<Service>>(() => service ? structuredClone(service) : { ...emptyService(), scheduled_date: initialDate || null });
-  const [section, setSection] = useState("Atendimento");
+  const [section, setSection] = useState("Rápido");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [photoCategory, setPhotoCategory] = useState("Antes");
@@ -60,6 +60,16 @@ export default function ServiceEditor({ service, clients, settings, photos, init
   function set<K extends keyof Service>(key: K, value: Service[K]) { setForm(f => ({ ...f, [key]: value })); }
   function setClient(key: keyof ClientFields, value: string) { setForm(f => ({ ...f, client_snapshot: { ...f.client_snapshot, [key]: value || null } })); }
   function setFinance(key: keyof Finance, value: string | number) { setForm(f => ({ ...f, finance: { ...f.finance, [key]: value } })); }
+  function setQuickClientName(name: string) {
+    const match = name.trim() ? clients.find(c => c.name?.trim().toLocaleLowerCase("pt-BR") === name.trim().toLocaleLowerCase("pt-BR")) : undefined;
+    setForm(f => ({
+      ...f,
+      client_id: match?.id || null,
+      client_snapshot: match
+        ? Object.fromEntries(clientFields.map(([key]) => [key, match[key]]))
+        : f.client_id ? { name: name || null } : { ...f.client_snapshot, name: name || null }
+    }));
+  }
 
   async function save() {
     setSaving(true);
@@ -171,8 +181,17 @@ export default function ServiceEditor({ service, clients, settings, photos, init
   return <div className="overlay" role="dialog" aria-modal="true" aria-label={service ? "Editar atendimento" : "Novo atendimento"}>
     <div className="editor panel">
       <header className="editor-head"><div><span className="eyebrow">{service ? `OS #${shortId(service.id)}` : "NOVO ATENDIMENTO"}</span><h2>{service ? clientName(service) : "Novo serviço"}</h2><p>Preencha apenas o que você já sabe.</p></div><button className="icon-button" onClick={onClose} aria-label="Fechar"><X size={22}/></button></header>
-      <nav className="editor-tabs">{["Atendimento", "Cliente", "Aparelhos", "Fotos", "Observações", "Financeiro"].map(tab => <button key={tab} className={section === tab ? "active" : ""} onClick={() => setSection(tab)}>{tab}</button>)}</nav>
+      {section !== "Rápido" && <nav className="editor-tabs">{["Rápido", "Atendimento", "Cliente", "Aparelhos", "Fotos", "Observações", "Financeiro"].map(tab => <button key={tab} className={section === tab ? "active" : ""} onClick={() => setSection(tab)}>{tab === "Rápido" ? "Resumo" : tab}</button>)}</nav>}
       <div className="editor-body">
+        {section === "Rápido" && <div className="quick-form">
+          <div className="quick-intro"><span className="eyebrow">CADASTRO RÁPIDO</span><h3>O essencial para começar</h3><p>Você pode completar os detalhes depois.</p></div>
+          <label className="field">Cliente<input list="quick-clients" value={client.name || ""} onChange={e => setQuickClientName(e.target.value)} placeholder="Nome do cliente"/><datalist id="quick-clients">{clients.filter(c => c.name).map(c => <option key={c.id} value={c.name || ""}/>)}</datalist></label>
+          <label className="field">Telefone<input type="tel" value={client.phone || ""} onChange={e => setClient("phone", e.target.value)} placeholder="Telefone ou WhatsApp"/></label>
+          <div className="quick-datetime"><label className="field">Data<input type="date" value={form.scheduled_date || ""} onChange={e => set("scheduled_date", e.target.value || null)}/></label><label className="field">Horário<input type="time" value={form.start_time?.slice(0, 5) || ""} onChange={e => set("start_time", e.target.value || null)}/></label></div>
+          <div className="quick-datetime"><label className="field">Serviço<select value={form.service_types?.length === 1 ? form.service_types[0] : ""} onChange={e => set("service_types", e.target.value ? [e.target.value] : [])}><option value="">A definir</option>{types.map(t => <option key={t} value={t}>{t}</option>)}</select></label><label className="field">Status<select value={form.status || "agendado"} onChange={e => set("status", e.target.value as Status)}>{STATUS.map(s => <option key={s}>{s}</option>)}</select></label></div>
+          <label className="field">Observação rápida<textarea rows={2} value={form.description || ""} onChange={e => set("description", e.target.value || null)} placeholder="Ex.: limpeza de split na sala"/></label>
+          <button className="button subtle quick-more" onClick={() => setSection("Atendimento")}>Mais detalhes do atendimento</button>
+        </div>}
         {section === "Atendimento" && <div className="form-grid">
           <label className="field wide">Cliente cadastrado<select value={form.client_id || ""} onChange={e => { const c = clients.find(c => c.id === e.target.value); setForm(f => ({ ...f, client_id: c?.id || null, client_snapshot: c ? Object.fromEntries(clientFields.map(([k]) => [k, c[k]])) : f.client_snapshot })); }}><option value="">Nenhum / preenchimento manual</option>{clients.map(c => <option key={c.id} value={c.id}>{c.name || "Sem nome"} {c.phone ? `· ${c.phone}` : ""}</option>)}</select></label>
           <label className="field">Data do serviço<input type="date" value={form.scheduled_date || ""} onChange={e => set("scheduled_date", e.target.value || null)}/></label>
@@ -190,7 +209,7 @@ export default function ServiceEditor({ service, clients, settings, photos, init
         {section === "Observações" && <div className="form-grid">{noteFields.map(([key, label]) => <label className="field wide" key={key}>{label}<textarea rows={3} value={form.notes?.[key] || ""} onChange={e => set("notes", { ...form.notes, [key]: e.target.value })}/></label>)}</div>}
         {section === "Financeiro" && <div className="stack"><div className="form-grid">{financeFields.map(([key, label]) => <label className="field" key={key}>{label}<input type="number" min="0" step="0.01" value={finance[key] ?? ""} onChange={e => setFinance(key, e.target.value === "" ? "" : Number(e.target.value))}/></label>)}<label className="field">Forma de pagamento<select value={finance.method || ""} onChange={e => setFinance("method", e.target.value)}><option value="">Não definida</option>{["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Transferência", "Outros"].map(m => <option key={m}>{m}</option>)}</select></label><label className="field">Status do pagamento<select value={finance.paymentStatus || ""} onChange={e => setFinance("paymentStatus", e.target.value)}><option value="">Não definido</option><option>Pago</option><option>Parcialmente pago</option><option>Pendente</option></select></label></div><div className="finance-summary"><span>Total <strong>{brl(total(finance))}</strong></span><span>Restante <strong>{brl(remaining(finance))}</strong></span></div></div>}
       </div>
-      <footer className="editor-footer"><div className="inline-actions">{service && <><button className="button subtle" onClick={() => makePDF()}><FileText size={17}/> Gerar OS</button><button className="button subtle" onClick={() => makePDF(true)}><Share2 size={17}/> Compartilhar OS</button><button className="button subtle" onClick={() => onDuplicate(service)}><Copy size={17}/> Duplicar</button><button className="button danger-ghost" onClick={() => onDelete(service)}><Trash2 size={17}/> Excluir</button></>}</div><div className="inline-actions"><button className="button subtle" onClick={onClose}>Cancelar</button><button className="button primary" disabled={saving} onClick={save}><Save size={17}/>{saving ? "Salvando..." : "Salvar atendimento"}</button></div></footer>
+      <footer className={`editor-footer ${section === "Rápido" ? "quick-footer" : ""}`}><div className="inline-actions">{service && <><button className="button subtle" onClick={() => makePDF()}><FileText size={17}/> Gerar OS</button><button className="button subtle" onClick={() => makePDF(true)}><Share2 size={17}/> Compartilhar OS</button><button className="button subtle" onClick={() => onDuplicate(service)}><Copy size={17}/> Duplicar</button><button className="button danger-ghost" onClick={() => onDelete(service)}><Trash2 size={17}/> Excluir</button></>}</div><div className="inline-actions"><button className="button subtle" onClick={onClose}>Cancelar</button><button className="button primary" disabled={saving} onClick={save}><Save size={17}/>{saving ? "Salvando..." : "Salvar atendimento"}</button></div></footer>
     </div>
   </div>;
 }

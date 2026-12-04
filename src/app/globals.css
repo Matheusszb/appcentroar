@@ -35,3 +35,33 @@
   .auth-card h2{font-size:1.45rem}
   .auth-options{font-size:.72rem;flex-wrap:wrap;row-gap:6px}
 }
+
+/* Quick service entry and a focused home screen. */
+.quick-form{display:grid;gap:16px;max-width:700px;margin:auto}
+.quick-intro h3{margin:5px 0 3px;font-size:1.25rem;color:#123553}
+.quick-intro p{margin:0;color:#71889d;font-size:.88rem}
+.quick-datetime{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.quick-more{justify-self:start;margin-top:2px}
+.quick-footer .inline-actions:first-child{display:none}
+.quick-footer{justify-content:flex-end}
+.dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dashboard-stats .stat-card:nth-child(n+3){display:none}
+.welcome{min-height:175px}
+@media(max-width:760px){
+  .welcome{min-height:0;padding:22px;margin-bottom:14px}
+  .welcome h2{font-size:1.38rem;line-height:1.2}
+  .welcome p{font-size:.83rem;margin:8px 0 16px}
+  .welcome .button{width:100%;justify-content:center}
+  .dashboard-stats{gap:10px;margin-bottom:14px}
+  .dashboard-stats .stat-card{min-height:76px;padding:12px 14px}
+  .dashboard-stats .stat-card strong{margin:3px 0 0}
+  .quick-form{gap:13px}
+  .quick-intro h3{font-size:1.12rem}
+  .quick-form .field{font-size:.88rem}
+  .quick-datetime{gap:10px}
+  .quick-footer .inline-actions:last-child{justify-content:space-between}
+  .quick-footer .button.primary{flex:1;justify-content:center}
+}
+@media(max-width:360px){
+  .quick-datetime{grid-template-columns:1fr}
+}
