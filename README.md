@@ -34,7 +34,7 @@ Abra `http://localhost:3000`. Sem as variáveis, o aplicativo mostra uma tela de
 
 ### Notificações push
 
-O push é opcional. Gere um par VAPID uma vez (`npx web-push generate-vapid-keys`), configure `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT=mailto:seu-email`. Configure também `SUPABASE_SERVICE_ROLE_KEY` e um `CRON_SECRET` longo e aleatório **somente na Vercel**. O cron em [vercel.json](vercel.json) verifica os lembretes uma vez ao dia, às 12:00 UTC (09:00 em São Paulo). Cada administrador ativa o push no próprio dispositivo em **Configurações**. Em iOS, é necessário instalar o PWA na tela inicial para receber push.
+O push é opcional. Gere um par VAPID uma vez (`npx web-push generate-vapid-keys`), configure `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT=mailto:seu-email`. Configure também `SUPABASE_SECRET_KEY` com a chave `sb_secret_...` do projeto Supabase e um `CRON_SECRET` longo e aleatório **somente na Vercel**. O nome antigo `SUPABASE_SERVICE_ROLE_KEY` continua aceito para instalações existentes. O cron em [vercel.json](vercel.json) verifica os lembretes uma vez ao dia, às 12:00 UTC (09:00 em São Paulo). Cada administrador ativa o push no próprio dispositivo em **Configurações**. Em iOS, é necessário instalar o PWA na tela inicial para receber push.
 
 Não coloque nenhuma dessas chaves privadas no repositório. A migração precisa ser executada antes de ativar push. Sem as variáveis opcionais de push, agenda e demais funcionalidades continuam disponíveis.
 
