@@ -29,7 +29,7 @@ export default function App() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
-  const [loginEmail, setLoginEmail] = useState("");
+  const [loginIdentifier, setLoginIdentifier] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [remember, setRememberState] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
@@ -140,13 +140,27 @@ export default function App() {
 
   async function signIn(e: React.FormEvent) {
     e.preventDefault(); setAuthBusy(true);
-    try { setRemember(remember); const { error } = await supabase().auth.signInWithPassword({ email: loginEmail.trim(), password: loginPassword }); if (error) throw error; setLoginPassword(""); await verify(); }
+    try {
+      const identifier = loginIdentifier.trim();
+      setRemember(remember);
+      if (identifier.toLowerCase() === "centroar") {
+        const response = await fetch("/api/auth/alias", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: identifier, password: loginPassword }), cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Falha no login.");
+        const { error } = await supabase().auth.setSession({ access_token: result.access_token, refresh_token: result.refresh_token });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase().auth.signInWithPassword({ email: identifier, password: loginPassword });
+        if (error) throw error;
+      }
+      setLoginPassword(""); await verify();
+    }
     catch (e) { notify(e instanceof Error ? e.message : "Falha no login.", true); }
     finally { setAuthBusy(false); }
   }
   async function recover() {
-    if (!loginEmail.trim()) return notify("Informe seu e-mail para recuperar a senha.", true);
-    const { error } = await supabase().auth.resetPasswordForEmail(loginEmail.trim(), { redirectTo: window.location.origin });
+    if (!loginIdentifier.trim() || !loginIdentifier.includes("@")) return notify("Informe seu e-mail para recuperar a senha.", true);
+    const { error } = await supabase().auth.resetPasswordForEmail(loginIdentifier.trim(), { redirectTo: window.location.origin });
     notify(error ? error.message : "Enviamos um link de recuperação para seu e-mail.", Boolean(error));
   }
   async function changePassword() {
@@ -224,7 +238,7 @@ export default function App() {
   if (!ready) return <div className="splash"><img src="/logo.png" alt="Centro Ar"/><div className="spinner"/><p>Carregando sua agenda...</p></div>;
   if (!configured) return <div className="setup-screen"><img src="/logo.png" alt="Centro Ar"/><h1>Configuração necessária</h1><p>Adicione <code>NEXT_PUBLIC_SUPABASE_URL</code> e <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> no arquivo <code>.env.local</code> e na Vercel. Execute <code>supabase/setup.sql</code> no projeto Supabase da Centro Ar.</p></div>;
   if (resetMode && user) return <div className="auth-screen"><div className="auth-brand"><img src="/logo.png" alt="Centro Ar"/><div><span>ACESSO ADMINISTRATIVO</span><h1>Nova senha</h1><p>Defina uma senha segura para voltar à sua agenda.</p></div></div><div className="auth-card"><h2>Alterar senha</h2><label className="field">Nova senha<input type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)}/></label><button className="button primary" onClick={changePassword}>Salvar nova senha</button></div></div>;
-  if (!user || !authorized) return <div className="auth-screen"><div className="auth-brand"><img src="/logo.png" alt="Centro Ar Climatização"/><div><span>GESTÃO DE SERVIÇOS</span><h1>Sua operação, em ordem.</h1><p>Agendamentos, clientes e atendimentos em um único lugar.</p></div></div><form className="auth-card" onSubmit={signIn}><span className="eyebrow">ACESSO ADMINISTRATIVO</span><h2>Bem-vindo de volta</h2><p>Entre para acompanhar a agenda da equipe.</p>{user && !authorized ? <div className="alert error">Esta conta não foi autorizada como administradora. Cadastre o UUID em <code>public.admins</code>.</div> : null}<label className="field">E-mail<input type="email" autoComplete="username" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} required placeholder="seu@email.com"/></label><label className="field">Senha<input type="password" autoComplete="current-password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} required placeholder="••••••••"/></label><div className="auth-options"><label className="check"><input type="checkbox" checked={remember} onChange={e => setRememberState(e.target.checked)}/> Continuar conectado</label><button type="button" className="link-button" onClick={recover}>Esqueci minha senha</button></div><button className="button primary auth-submit" disabled={authBusy}>{authBusy ? "Entrando..." : "Entrar na agenda"}</button>{user && <button type="button" className="link-button" onClick={signOut}>Sair desta conta</button>}{resetMode && <div className="reset-box"><label className="field">Nova senha<input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)}/></label><button type="button" className="button subtle" onClick={changePassword}>Salvar nova senha</button></div>}<small>Acesso reservado à equipe da Centro Ar.</small></form></div>;
+  if (!user || !authorized) return <div className="auth-screen"><div className="auth-brand"><img src="/logo.png" alt="Centro Ar Climatização"/><div><span>GESTÃO DE SERVIÇOS</span><h1>Sua operação, em ordem.</h1><p>Agendamentos, clientes e atendimentos em um único lugar.</p></div></div><form className="auth-card" onSubmit={signIn}><span className="eyebrow">ACESSO ADMINISTRATIVO</span><h2>Bem-vindo de volta</h2><p>Entre para acompanhar a agenda da equipe.</p>{user && !authorized ? <div className="alert error">Esta conta não foi autorizada como administradora. Cadastre o UUID em <code>public.admins</code>.</div> : null}<label className="field">Usuário ou e-mail<input type="text" autoComplete="username" value={loginIdentifier} onChange={e => setLoginIdentifier(e.target.value)} required placeholder="centroar ou seu@email.com"/></label><label className="field">Senha<input type="password" autoComplete="current-password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} required placeholder="••••••••"/></label><div className="auth-options"><label className="check"><input type="checkbox" checked={remember} onChange={e => setRememberState(e.target.checked)}/> Continuar conectado</label><button type="button" className="link-button" onClick={recover}>Esqueci minha senha</button></div><button className="button primary auth-submit" disabled={authBusy}>{authBusy ? "Entrando..." : "Entrar na agenda"}</button>{user && <button type="button" className="link-button" onClick={signOut}>Sair desta conta</button>}{resetMode && <div className="reset-box"><label className="field">Nova senha<input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)}/></label><button type="button" className="button subtle" onClick={changePassword}>Salvar nova senha</button></div>}<small>Acesso reservado à equipe da Centro Ar.</small></form></div>;
 
   return <div className="app-shell">
     <aside className={`sidebar ${menuOpen ? "open" : ""}`}><div className="sidebar-brand"><img src="/logo.png" alt="Centro Ar"/><div><strong>Centro Ar</strong><small>Climatização</small></div></div><div className="sidebar-label">MENU PRINCIPAL</div><nav>{nav.map(([label, Icon]) => <button key={label} className={page === label ? "active" : ""} onClick={() => { setPage(label); setMenuOpen(false); }}><Icon size={19}/>{label}</button>)}</nav><div className="sidebar-bottom"><button onClick={() => { setPage("Conta"); setMenuOpen(false); }}><ShieldCheck size={19}/> Minha conta</button><button onClick={signOut}><LogOut size={19}/> Sair da conta</button></div></aside>

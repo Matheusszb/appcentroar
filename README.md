@@ -12,6 +12,10 @@ PWA interno para gerenciar agendamentos, clientes, equipamentos, fotos, ordens d
 6. Em **Authentication → URL Configuration**, configure o domínio da Vercel como Site URL e Redirect URL. Para desenvolvimento, adicione também `http://localhost:3000/**`.
 7. Copie a **Project URL** e a **Publishable key** da área de API Keys. Nunca use a `service_role` ou outra chave secreta em variável `NEXT_PUBLIC_`.
 
+### Entrar com usuário ou e-mail
+
+O formulário aceita o e-mail administrativo ou o usuário `centroar`, sempre com a senha da mesma conta no Supabase Auth. Para ativar o usuário curto, adicione `LOGIN_ALIAS_EMAIL` nas variáveis de ambiente da Vercel com o **e-mail da conta administrativa**, como tipo **Secret**. O app usa esse valor apenas no servidor. Crie a conta com o e-mail e a senha escolhida em **Authentication → Users** e adicione o UUID em `public.admins` conforme o passo 5. A senha não deve ser colocada em variável de ambiente nem no código.
+
 Os dados não ficam públicos: todas as tabelas de negócio exigem autenticação e vínculo em `public.admins`. Fotos ficam em bucket privado com acesso controlado por RLS. O aplicativo só cria URLs temporárias para visualizar as imagens.
 
 ## Rodar localmente
