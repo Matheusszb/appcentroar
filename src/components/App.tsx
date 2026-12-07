@@ -12,6 +12,7 @@ import { brl, clientName, clientPhone, dateBR, digits, mapsUrl, monthLabel, rema
 import ServiceEditor from "./ServiceEditor";
 import { DeliveryEditor, DeliveryPage } from "./Deliveries";
 import Warranties from "./Warranties";
+import Notifications, { type NotificationItem } from "./Notifications";
 
 type Page = "Início" | "Agenda" | "Clientes" | "Entregas" | "Garantias" | "Financeiro" | "Relatórios" | "Configurações" | "Conta";
 type View = "dia" | "semana" | "mês" | "ano";
@@ -243,6 +244,55 @@ export default function App() {
 
   const equipmentReminders = services.flatMap(s => (s.equipment || []).flatMap(eq => ([{ kind: "Manutenção próxima", date: eq.nextMaintenance, lead: settingsForm.reminders.maintenance }, { kind: "Garantia próxima do vencimento", date: eq.warrantyUntil, lead: settingsForm.reminders.warranty }]).filter(item => item.date && Math.round((parseISO(item.date).getTime() - parseISO(today()).getTime()) / 86400000) >= 0 && Math.round((parseISO(item.date).getTime() - parseISO(today()).getTime()) / 86400000) <= item.lead).map(item => ({ ...item, service: s }))));
 
+  const notificationItems: NotificationItem[] = [];
+  const currentDay = today();
+  const daysUntil = (value: string) => Math.round((parseISO(value).getTime() - parseISO(currentDay).getTime()) / 86400000);
+  for (const service of services) {
+    if (service.status === "cancelado") continue;
+    const distance = service.scheduled_date ? daysUntil(service.scheduled_date) : null;
+    if (distance !== null && service.status !== "concluído" && distance <= settingsForm.reminders.appointments) {
+      notificationItems.push({
+        id: `appointment-${service.id}`, category: "ATENDIMENTO", title: distance < 0 ? "Atendimento atrasado" : distance === 0 ? "Atendimento hoje" : "Atendimento próximo",
+        summary: `${clientName(service)} · ${dateBR(service.scheduled_date)}${service.start_time ? ` às ${service.start_time.slice(0, 5)}` : ""}`,
+        details: [`Cliente: ${clientName(service)}`, `Data: ${dateBR(service.scheduled_date)}${service.start_time ? ` às ${service.start_time.slice(0, 5)}` : " · horário a definir"}`, `Serviço: ${service.service_types.join(", ") || "Não informado"}`, service.description ? `Descrição: ${service.description}` : "", `Status: ${service.status}`, service.technician ? `Técnico: ${service.technician}` : "", clientPhone(service) ? `Contato: ${clientPhone(service)}` : ""],
+        date: service.scheduled_date!, service
+      });
+    }
+    if (remaining(service.finance) > 0 && service.finance?.paymentStatus === "Pendente") {
+      notificationItems.push({
+        id: `payment-${service.id}`, category: "PAGAMENTO", title: "Pagamento pendente",
+        summary: `${clientName(service)} · ${brl(remaining(service.finance))} a receber`,
+        details: [`Cliente: ${clientName(service)}`, `A receber: ${brl(remaining(service.finance))}`, `Valor total: ${brl(total(service.finance))}`, `Recebido: ${brl(Number(service.finance?.received || 0))}`, service.scheduled_date ? `Atendimento: ${dateBR(service.scheduled_date)}` : "", service.finance?.method ? `Forma de pagamento: ${service.finance.method}` : ""],
+        date: service.scheduled_date || currentDay, service
+      });
+    }
+    for (const [index, equipment] of (service.equipment || []).entries()) {
+      for (const reminder of [
+        { kind: "Manutenção próxima", date: equipment.nextMaintenance, lead: settingsForm.reminders.maintenance },
+        { kind: "Garantia próxima do vencimento", date: equipment.warrantyUntil, lead: settingsForm.reminders.warranty }
+      ]) {
+        if (!reminder.date || daysUntil(reminder.date) < 0 || daysUntil(reminder.date) > reminder.lead) continue;
+        notificationItems.push({
+          id: `equipment-${service.id}-${index}-${reminder.kind}`, category: "EQUIPAMENTO", title: reminder.kind,
+          summary: `${clientName(service)} · ${dateBR(reminder.date)}`,
+          details: [`Cliente: ${clientName(service)}`, `Data: ${dateBR(reminder.date)}`, [equipment.brand, equipment.model].filter(Boolean).length ? `Equipamento: ${[equipment.brand, equipment.model].filter(Boolean).join(" · ")}` : "", equipment.serial ? `Série: ${equipment.serial}` : "", service.service_types.length ? `Serviço: ${service.service_types.join(", ")}` : ""],
+          date: reminder.date, service
+        });
+      }
+    }
+  }
+  for (const delivery of deliveries) {
+    if (delivery.status !== "pendente" || !delivery.expected_date || daysUntil(delivery.expected_date) > 7) continue;
+    const client = clients.find(item => item.id === delivery.client_id);
+    notificationItems.push({
+      id: `delivery-${delivery.id}`, category: "ENTREGA", title: daysUntil(delivery.expected_date) < 0 ? "Entrega atrasada" : "Entrega prevista",
+      summary: `${client?.name || "Cliente sem nome"} · ${dateBR(delivery.expected_date)}`,
+      details: [`Cliente: ${client?.name || "Cliente sem nome"}`, `Previsão: ${dateBR(delivery.expected_date)}`, `Equipamento: ${[delivery.brand, delivery.model].filter(Boolean).join(" · ")}`, `Quantidade: ${delivery.quantity}`, delivery.notes ? `Observações: ${delivery.notes}` : ""],
+      date: delivery.expected_date, delivery
+    });
+  }
+  notificationItems.sort((a, b) => a.date.localeCompare(b.date));
+
   function serviceCard(s: Service) {
     return <button className="service-row" key={s.id} onClick={() => setEditor(s)}><span className={`service-accent ${statusClass(s.status)}`}></span><span className="service-time">{s.scheduled_date ? serviceTime(s) : "Sem data"}</span><span className="service-main"><strong>{clientName(s)}</strong><small>{s.service_types.join(" · ") || s.description || "Serviço sem descrição"}</small></span><span className={statusClass(s.status)}>{s.status}</span><ChevronRight size={18}/></button>;
   }
@@ -255,7 +305,7 @@ export default function App() {
   return <div className="app-shell">
     <aside className={`sidebar ${menuOpen ? "open" : ""}`}><div className="sidebar-brand"><img src="/logo-ui.webp" alt="Centro Ar"/><div><strong>Centro Ar</strong><small>Climatização</small></div></div><div className="sidebar-label">MENU PRINCIPAL</div><nav>{nav.map(([label, Icon]) => <button key={label} className={page === label ? "active" : ""} onClick={() => { setPage(label); setMenuOpen(false); }}><Icon size={19}/>{label}</button>)}</nav><div className="sidebar-bottom"><button onClick={() => { setPage("Conta"); setMenuOpen(false); }}><ShieldCheck size={19}/> Minha conta</button><button onClick={signOut}><LogOut size={19}/> Sair da conta</button></div></aside>
     {menuOpen && <div className="sidebar-scrim" onClick={() => setMenuOpen(false)}/>}
-    <div className="main-area"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Abrir menu" onClick={() => setMenuOpen(true)}><Menu size={22}/></button><div><span className="eyebrow">CENTRO AR CLIMATIZAÇÃO</span><h1>{page}</h1></div></div><div className="topbar-actions">{!online && <span className="offline"><CloudOff size={16}/> Sem conexão</span>}<button className="icon-button notification-button" aria-label="Ver lembretes" onClick={() => setPage("Início")}><Bell size={20}/>{(reminderItems.length > 0 || deliveries.some(d => d.status === "pendente" && d.expected_date && d.expected_date <= today())) && <i/>}</button><div className="avatar">{user.email?.slice(0, 1).toUpperCase()}</div></div></header>
+    <div className="main-area"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Abrir menu" onClick={() => setMenuOpen(true)}><Menu size={22}/></button><div><span className="eyebrow">CENTRO AR CLIMATIZAÇÃO</span><h1>{page}</h1></div></div><div className="topbar-actions">{!online && <span className="offline"><CloudOff size={16}/> Sem conexão</span>}<Notifications items={notificationItems} onOpenService={setEditor} onOpenDelivery={delivery => editDelivery(delivery)}/><div className="avatar">{user.email?.slice(0, 1).toUpperCase()}</div></div></header>
     <main className="content">
       {page === "Início" && <><div className="welcome"><div><span className="eyebrow light">PAINEL DE CONTROLE</span><h2>{greeting}, {user.email?.split("@")[0] || "equipe"}.</h2><p>{format(parseISO(today()), "EEEE, d 'de' MMMM 'de' yyyy", { locale: ptBR })}. Veja o que precisa da sua atenção.</p><button className="button white" onClick={() => newService(today())}><Plus size={18}/> Novo agendamento</button></div><div className="welcome-art"><Wind size={82}/><span>Seu dia começa aqui</span></div></div><div className="stats-grid dashboard-stats"><div className="stat-card"><span>Hoje</span><strong>{services.filter(s => s.scheduled_date === today()).length}</strong><small>atendimentos</small></div><div className="stat-card"><span>Pendentes</span><strong>{services.filter(s => s.status === "pendente").length}</strong><small>serviços</small></div><div className="stat-card"><span>Concluídos</span><strong>{services.filter(s => s.status === "concluído").length}</strong><small>serviços</small></div><div className="stat-card"><span>Cancelados</span><strong>{services.filter(s => s.status === "cancelado").length}</strong><small>serviços</small></div><div className="stat-card"><span>Este mês</span><strong>{monthServices.length}</strong><small>atendimentos</small></div><div className="stat-card money"><span>Recebido no mês</span><strong>{brl(monthRevenue)}</strong><small>valor registrado</small></div></div><div className="two-col"><section className="panel section-panel"><div className="section-head"><div><span className="eyebrow">AGENDA</span><h3>Próximos atendimentos</h3></div><button className="link-button" onClick={() => setPage("Agenda")}>Ver agenda</button></div><div className="list">{upcoming.map(serviceCard)}{!upcoming.length && <div className="empty-inline">Nenhum atendimento próximo. <button onClick={() => newService(today())}>Criar agendamento</button></div>}</div></section><section className="panel section-panel"><div className="section-head"><div><span className="eyebrow">ATENÇÃO</span><h3>Lembretes</h3></div><Bell size={20}/></div><div className="reminders">{reminderItems.slice(0, 5).map(s => <button key={s.id} onClick={() => setEditor(s)}><span className="reminder-dot"/><span><strong>{clientName(s)}</strong><small>{s.scheduled_date && s.scheduled_date < today() ? "Atendimento atrasado" : remaining(s.finance) > 0 && s.finance?.paymentStatus === "Pendente" ? `Pagamento pendente · ${brl(remaining(s.finance))}` : `Atendimento em ${dateBR(s.scheduled_date)}`}</small></span></button>)}{equipmentReminders.slice(0, Math.max(0, 5 - reminderItems.length)).map((item, i) => <button key={`${item.service.id}-${item.kind}-${i}`} onClick={() => setEditor(item.service)}><span className="reminder-dot"/><span><strong>{clientName(item.service)}</strong><small>{item.kind} · {dateBR(item.date)}</small></span></button>)}{!reminderItems.length && !equipmentReminders.length && <div className="empty-inline">Tudo em dia por aqui.</div>}</div></section></div></>}
       {page === "Início" && deliveriesReady && <section className="panel section-panel delivery-home"><div className="section-head"><div><span className="eyebrow">ENTREGAS</span><h3>Aparelhos aguardados</h3></div><button className="link-button" onClick={() => setPage("Entregas")}>Ver entregas</button></div>{deliveries.filter(d => d.status === "pendente").sort((a, b) => (a.expected_date || "9999").localeCompare(b.expected_date || "9999")).slice(0, 4).map(d => <button className="delivery-home-row" key={d.id} onClick={() => editDelivery(d)}><span><strong>{clients.find(c => c.id === d.client_id)?.name || "Cliente sem nome"}</strong><small>{[d.brand, d.model].filter(Boolean).join(" · ")}</small></span><span>{d.expected_date ? `${d.expected_date < today() ? "Atrasada · " : "Previsão · "}${dateBR(d.expected_date)}` : "Sem previsão"}</span></button>)}{!deliveries.some(d => d.status === "pendente") && <div className="empty-inline">Nenhuma entrega pendente.</div>}</section>}
