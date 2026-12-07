@@ -12,6 +12,17 @@ create table if not exists public.clients (
   neighborhood text, city text, complement text, reference text,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
+create table if not exists public.deliveries (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  brand text, model text not null check (length(trim(model)) > 0),
+  quantity integer not null default 1 check (quantity > 0),
+  expected_date date, received_date date,
+  status text not null default 'pendente' check (status in ('pendente', 'recebido', 'cancelado')),
+  notes text,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  constraint deliveries_received_date_check check (status <> 'recebido' or received_date is not null)
+);
 create table if not exists public.services (
   id uuid primary key default gen_random_uuid(),
   client_id uuid references public.clients(id) on delete set null,
@@ -59,6 +70,8 @@ create index if not exists services_status_idx on public.services(status);
 create index if not exists services_client_idx on public.services(client_id);
 create index if not exists photos_service_idx on public.service_photos(service_id);
 create index if not exists clients_name_idx on public.clients(lower(name));
+create index if not exists deliveries_client_idx on public.deliveries(client_id);
+create index if not exists deliveries_pending_date_idx on public.deliveries(expected_date) where status = 'pendente';
 
 create or replace function public.touch_updated_at() returns trigger
 language plpgsql set search_path = '' as $$
@@ -66,6 +79,8 @@ begin new.updated_at = now(); return new; end; $$;
 revoke all on function public.touch_updated_at() from public, anon, authenticated;
 drop trigger if exists clients_touch on public.clients;
 create trigger clients_touch before update on public.clients for each row execute function public.touch_updated_at();
+drop trigger if exists deliveries_touch on public.deliveries;
+create trigger deliveries_touch before update on public.deliveries for each row execute function public.touch_updated_at();
 drop trigger if exists services_touch on public.services;
 create trigger services_touch before update on public.services for each row execute function public.touch_updated_at();
 drop trigger if exists settings_touch on public.app_settings;
@@ -73,6 +88,7 @@ create trigger settings_touch before update on public.app_settings for each row 
 
 alter table public.admins enable row level security;
 alter table public.clients enable row level security;
+alter table public.deliveries enable row level security;
 alter table public.services enable row level security;
 alter table public.service_photos enable row level security;
 alter table public.app_settings enable row level security;
@@ -80,14 +96,19 @@ alter table public.push_subscriptions enable row level security;
 alter table public.sent_notifications enable row level security;
 
 revoke all on public.admins, public.clients, public.services, public.service_photos, public.app_settings from anon;
+revoke all on public.deliveries from anon, authenticated;
 revoke all on public.push_subscriptions, public.sent_notifications from anon;
 grant select on public.admins to authenticated;
 grant select, insert, update, delete on public.clients, public.services, public.service_photos, public.app_settings to authenticated;
+grant select, insert, update, delete on public.deliveries to authenticated;
 grant select, insert, delete on public.push_subscriptions to authenticated;
 
 create policy "admins can see own membership" on public.admins for select to authenticated
 using (user_id = (select auth.uid()));
 create policy "admins manage clients" on public.clients for all to authenticated
+using (exists (select 1 from public.admins a where a.user_id = (select auth.uid())))
+with check (exists (select 1 from public.admins a where a.user_id = (select auth.uid())));
+create policy "admins manage deliveries" on public.deliveries for all to authenticated
 using (exists (select 1 from public.admins a where a.user_id = (select auth.uid())))
 with check (exists (select 1 from public.admins a where a.user_id = (select auth.uid())));
 create policy "admins manage services" on public.services for all to authenticated

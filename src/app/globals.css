@@ -65,3 +65,31 @@
 @media(max-width:360px){
   .quick-datetime{grid-template-columns:1fr}
 }
+
+/* Entregas de aparelhos */
+.delivery-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.delivery-toolbar{display:flex;gap:12px;align-items:center;margin-bottom:15px}
+.delivery-toolbar .search-field{flex:1;max-width:480px}
+.delivery-toolbar select{min-height:43px;border:1px solid #dce6f0;border-radius:10px;background:#fff;color:#193652;padding:9px 12px}
+.delivery-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 2px;border-bottom:1px solid var(--line)}
+.delivery-row:last-child{border-bottom:0}
+.delivery-info{display:flex;flex-direction:column;gap:5px;min-width:0}
+.delivery-info strong{font-size:.96rem;color:#183c5d}
+.delivery-info span{font-size:.85rem;overflow-wrap:anywhere}
+.delivery-info small{font-size:.78rem;color:#758da1;overflow-wrap:anywhere}
+.delivery-actions{display:flex;align-items:center;gap:8px;flex:none}
+.delivery-status{border-radius:99px;padding:5px 9px;font-size:.72rem;font-weight:800;background:#e8f3fa;color:#12749f;text-transform:capitalize}
+.delivery-status.late{background:#fff0e5;color:#ac5a1b}
+.delivery-status.recebido{background:#e8f7ed;color:#28814b}
+.delivery-status.cancelado{background:#f0f2f5;color:#6b7886}
+.delivery-home{margin-top:18px}
+.delivery-home-row,.delivery-client-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 2px;border:0;border-bottom:1px solid var(--line);background:#fff;text-align:left}
+.delivery-home-row span:first-child,.delivery-client-row span{min-width:0}
+.delivery-home-row strong,.delivery-home-row small,.delivery-client-row strong,.delivery-client-row small{display:block;overflow-wrap:anywhere}
+.delivery-home-row small,.delivery-client-row small{margin-top:4px;color:#8296a9;font-size:.78rem}
+.delivery-home-row>span:last-child{color:#6d8498;font-size:.78rem;text-align:right;flex:none}
+.delivery-client-heading{margin:24px 0 5px}
+.delivery-client-heading h3{margin:0}
+.delivery-delete{margin-right:auto}
+@media(max-width:760px){.delivery-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.delivery-row{align-items:flex-start;flex-direction:column}.delivery-actions{width:100%;flex-wrap:wrap}.delivery-actions .icon-button{margin-left:auto}.delivery-home-row>span:last-child{max-width:40%}}
+@media(max-width:460px){.delivery-toolbar{flex-direction:column;align-items:stretch}.delivery-toolbar select{width:100%}.delivery-stats .stat-card{padding:10px;min-height:88px}.delivery-stats .stat-card strong{font-size:1.35rem}.delivery-stats .stat-card small{font-size:.66rem}}

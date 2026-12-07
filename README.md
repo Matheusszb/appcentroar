@@ -4,6 +4,8 @@ PWA interno para gerenciar agendamentos, clientes, equipamentos, fotos, ordens d
 
 ## Preparar o Supabase
 
+Se o projeto Supabase da Centro Ar já está em uso, execute primeiro [supabase/deliveries.sql](supabase/deliveries.sql) no SQL Editor do mesmo projeto. Ele adiciona o controle de entregas sem alterar os atendimentos existentes. Faça isso antes de publicar esta versão do aplicativo. Projetos novos usam apenas `setup.sql`.
+
 1. Crie um **projeto exclusivo** na sua conta Supabase.
 2. No **SQL Editor**, execute [supabase/setup.sql](supabase/setup.sql) uma vez. A migração cria tabelas, índices, regras RLS e o bucket privado `service-photos`.
 3. Em **Authentication → Sign In / Providers → User Signups**, desative **Allow new users to sign up**. Não há tela de cadastro no app.
@@ -49,6 +51,7 @@ Não coloque nenhuma dessas chaves privadas no repositório. A migração precis
 - Para anexar fotos, salve primeiro o atendimento. As imagens são reduzidas no navegador antes do envio.
 - Ao excluir um atendimento, o app remove suas fotos do bucket e o registro do banco.
 - Os lembretes no painel e as notificações push dependem dos dados cadastrados. Não há dados fictícios.
+- Em **Entregas**, cadastre cliente, marca, modelo, quantidade e previsão de chegada. Marque como recebido quando o aparelho chegar; a data real fica registrada. Entregas pendentes e atrasadas aparecem no painel, e cada cliente mostra suas entregas no histórico.
 - Em caso de falta de conexão, o app avisa e mantém a interface instalada disponível. Operações que precisam do banco exigem rede.
 
 ## Verificação

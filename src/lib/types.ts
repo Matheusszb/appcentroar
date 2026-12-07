@@ -6,6 +6,17 @@ export type Client = {
   created_at: string; updated_at: string;
 };
 export type ClientFields = Omit<Client, "id" | "created_at" | "updated_at">;
+export type Delivery = {
+  id: string; client_id: string; brand: string | null; model: string;
+  quantity: number; expected_date: string | null; received_date: string | null;
+  status: "pendente" | "recebido" | "cancelado"; notes: string | null;
+  created_at: string; updated_at: string;
+};
+export type DeliveryFields = Pick<Delivery, "client_id" | "brand" | "model" | "quantity" | "expected_date" | "received_date" | "status" | "notes">;
+export const emptyDelivery = (clientId = ""): DeliveryFields => ({
+  client_id: clientId, brand: null, model: "", quantity: 1,
+  expected_date: null, received_date: null, status: "pendente", notes: null
+});
 export type Equipment = {
   brand?: string; model?: string; serial?: string; btus?: string; quantity?: string;
   type?: string; technology?: string; location?: string; defect?: string; condition?: string;
