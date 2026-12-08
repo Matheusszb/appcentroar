@@ -98,6 +98,7 @@
 .warranty-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
 .warranty-form{min-width:0}.warranty-form>.field{margin-bottom:16px}.warranty-hint{background:#eaf7fc;color:#326680;border-radius:10px;padding:11px 13px;font-size:.82rem;line-height:1.45;margin:0 0 18px}
 .warranty-actions{grid-column:1/-1;display:flex;align-items:center;gap:18px;flex-wrap:wrap;color:#0b85b0}.warranty-actions>div:nth-child(2){flex:1;min-width:200px}.warranty-actions h3{margin:0 0 4px;color:#153a5b}.warranty-actions p{margin:0;color:#8295a6;font-size:.84rem}.warranty-actions .inline-actions{justify-content:flex-end}
+.warranty-settings{margin-top:18px}.warranty-settings>.muted{font-size:.86rem;max-width:720px}.warranty-settings .form-grid{margin-top:18px}
 @media(max-width:900px){.warranty-layout{grid-template-columns:1fr}}
 @media(max-width:760px){.warranty-actions .inline-actions{width:100%;justify-content:stretch}.warranty-actions .button{flex:1}}
 @media(max-width:460px){.warranty-actions .inline-actions{flex-direction:column}.warranty-actions .button{width:100%}}

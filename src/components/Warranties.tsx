@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { addDays, format, parseISO } from "date-fns";
 import { Download, FileCheck2, Share2 } from "lucide-react";
 import type { Client, ClientFields, Settings } from "@/lib/types";
 import { emptyClient } from "@/lib/types";
 import { today } from "@/lib/utils";
+import { withWarrantyDefaults } from "@/lib/warranty-defaults";
 import { createWarrantyPdf, type WarrantyData } from "@/lib/warranty-pdf";
 
 type Props = { clients: Client[]; settings: Settings | null; notify: (message: string, error?: boolean) => void };
@@ -13,13 +15,21 @@ const clientFields: [keyof ClientFields, string, string?][] = [
   ["address", "Endereço"], ["number", "Número"], ["neighborhood", "Bairro"],
   ["city", "Cidade"], ["complement", "Complemento"], ["reference", "Ponto de referência"]
 ];
-const initialForm = (): WarrantyData => ({
-  clientId: "", client: emptyClient(), issuedOn: today(), startsOn: today(), endsOn: "",
-  service: "", equipment: "", brand: "", model: "", serial: "", coverage: "", terms: "", notes: "", technician: ""
-});
+const warrantyDays = (company: Record<string, string>) => Math.min(3650, Math.max(1, Number(company.warrantyDays) || 90));
+const initialForm = (company: Record<string, string>): WarrantyData => {
+  const start = today();
+  return {
+    clientId: "", client: emptyClient(), issuedOn: start, startsOn: start,
+    endsOn: format(addDays(parseISO(start), warrantyDays(company)), "yyyy-MM-dd"),
+    service: "", equipment: "", brand: "", model: "", serial: "",
+    coverage: company.warrantyCoverage || "", terms: company.warrantyTerms || "", notes: "",
+    technician: company.warrantyTechnician || ""
+  };
+};
 
 export default function Warranties({ clients, settings, notify }: Props) {
-  const [form, setForm] = useState<WarrantyData>(initialForm);
+  const [companyForm, setCompanyForm] = useState(() => withWarrantyDefaults(settings?.company || {}));
+  const [form, setForm] = useState<WarrantyData>(() => initialForm(withWarrantyDefaults(settings?.company || {})));
   const [busy, setBusy] = useState(false);
 
   function selectClient(id: string) {
@@ -34,7 +44,10 @@ export default function Warranties({ clients, settings, notify }: Props) {
     setForm(current => ({ ...current, client: { ...current.client, [key]: value || null } }));
   }
   function setField(key: Exclude<keyof WarrantyData, "client" | "clientId">, value: string) {
-    setForm(current => ({ ...current, [key]: value }));
+    setForm(current => key === "startsOn" ? {
+      ...current, startsOn: value,
+      endsOn: value ? format(addDays(parseISO(value), warrantyDays(companyForm)), "yyyy-MM-dd") : ""
+    } : { ...current, [key]: value });
   }
 
   async function generate(share: boolean) {
@@ -46,7 +59,7 @@ export default function Warranties({ clients, settings, notify }: Props) {
     if (!form.coverage.trim()) return notify("Descreva a cobertura da garantia.", true);
     setBusy(true);
     try {
-      const pdf = await createWarrantyPdf(form, settings?.company || {});
+      const pdf = await createWarrantyPdf(form, companyForm);
       const filename = `garantia-${(form.client.name || "cliente").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${form.issuedOn}.pdf`;
       const file = new File([pdf.output("blob")], filename, { type: "application/pdf" });
       if (share && navigator.canShare?.({ files: [file] })) {
@@ -90,6 +103,16 @@ export default function Warranties({ clients, settings, notify }: Props) {
           <label className="field wide">Cobertura *<textarea rows={4} placeholder="Descreva o que a garantia cobre" value={form.coverage} onChange={event => setField("coverage", event.target.value)}/></label>
           <label className="field wide">Condições<textarea rows={4} placeholder="Informe as condições desta garantia" value={form.terms} onChange={event => setField("terms", event.target.value)}/></label>
           <label className="field wide">Observações<textarea rows={3} value={form.notes} onChange={event => setField("notes", event.target.value)}/></label>
+        </div>
+      </div>
+      <div className="panel section-panel warranty-form">
+        <div className="section-head"><h3>Empresa neste certificado</h3></div>
+        <p className="warranty-hint">Dados preenchidos com os padrões da empresa. Mudanças aqui valem só para este PDF.</p>
+        <div className="form-grid">
+          <label className="field">Empresa<input value={companyForm.name || ""} onChange={event => setCompanyForm(current => ({ ...current, name: event.target.value }))}/></label>
+          <label className="field">CNPJ<input value={companyForm.cnpj || ""} onChange={event => setCompanyForm(current => ({ ...current, cnpj: event.target.value }))}/></label>
+          <label className="field wide">Contato para garantia<input value={companyForm.warrantyContact || ""} onChange={event => setCompanyForm(current => ({ ...current, warrantyContact: event.target.value }))}/></label>
+          <label className="field wide">Endereço da empresa<input value={companyForm.address || ""} onChange={event => setCompanyForm(current => ({ ...current, address: event.target.value }))}/></label>
         </div>
       </div>
       <div className="panel section-panel warranty-actions"><FileCheck2 size={31}/><div><h3>Certificado de garantia</h3><p>O PDF inclui os dados preenchidos, a empresa e espaços para assinatura.</p></div><div className="inline-actions"><button className="button primary" disabled={busy || !clients.length} onClick={() => generate(false)}><Download size={17}/> Gerar PDF</button><button className="button subtle" disabled={busy || !clients.length} onClick={() => generate(true)}><Share2 size={17}/> Compartilhar</button></div></div>

@@ -103,12 +103,16 @@ export async function createWarrantyPdf(data: WarrantyData, company: Record<stri
     pdf.setFontSize(9);
     pdf.setTextColor(129, 221, 240);
     pdf.text("CENTRO AR CLIMATIZAÇÃO", 83, 41);
+    if (company.cnpj?.trim()) {
+      pdf.setFontSize(8);
+      pdf.text(`CNPJ: ${company.cnpj.trim()}`, 83, 48);
+    }
     pdf.setTextColor(22, 43, 68);
   };
   const newPage = () => { pdf.addPage(); header(); y = 67; };
   const ensure = (height: number) => { if (y + height > bottom) newPage(); };
   const section = (number: string, title: string) => {
-    ensure(18);
+    ensure(38);
     y += 3;
     pdf.setFillColor(14, 143, 185);
     pdf.roundedRect(left, y, 9, 9, 2, 2, "F");
@@ -193,7 +197,6 @@ export async function createWarrantyPdf(data: WarrantyData, company: Record<stri
   block("Serviço realizado", data.service);
   row([{ label: "Equipamento", value: data.equipment }, { label: "Marca", value: data.brand }]);
   row([{ label: "Modelo", value: data.model }, { label: "Número de série", value: data.serial }]);
-  row([{ label: "Responsável técnico", value: data.technician }]);
 
   section("03", "Prazo da garantia");
   row([
@@ -207,8 +210,9 @@ export async function createWarrantyPdf(data: WarrantyData, company: Record<stri
   block("Condições", data.terms);
   block("Observações", data.notes);
 
-  section("05", "Empresa e assinaturas");
-  row([{ label: "Empresa", value: company.name || "Centro Ar Climatização" }, { label: "Telefone", value: company.phone }]);
+  section("05", "Responsável pelo serviço");
+  row([{ label: "Técnico", value: data.technician }, { label: "Empresa", value: company.name || "Centro Ar Climatização" }]);
+  row([{ label: "CNPJ", value: company.cnpj }, { label: "Contato", value: company.warrantyContact || company.phone }]);
   block("Endereço da empresa", company.address);
   ensure(33);
   y += 17;
@@ -218,7 +222,7 @@ export async function createWarrantyPdf(data: WarrantyData, company: Record<stri
   pdf.setFont("Lato", "normal");
   pdf.setFontSize(8);
   pdf.setTextColor(96, 119, 139);
-  pdf.text("Responsável pela empresa", left, y + 5);
+  pdf.text("Assinatura do responsável técnico", left, y + 5);
   pdf.text("Cliente", right - 77, y + 5);
 
   const totalPages = pdf.getNumberOfPages();
