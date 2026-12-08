@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { addDays, differenceInCalendarDays, format, parseISO, subDays } from "date-fns";
-import { Download, FileCheck2, Plus, RotateCw, Share2 } from "lucide-react";
+import { Download, FileCheck2, Plus, RotateCw, Share2, Trash2 } from "lucide-react";
 import type { Client, ClientFields, Settings } from "@/lib/types";
 import { emptyClient } from "@/lib/types";
 import { dateBR, today } from "@/lib/utils";
@@ -55,6 +55,7 @@ export default function Warranties({ clients, settings, notify }: Props) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [source, setSource] = useState<WarrantyRecord | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [currentDay, setCurrentDay] = useState(today);
   const formRef = useRef<HTMLDivElement>(null);
   const visibleRecords = records.filter(record => record.ends_on > format(subDays(parseISO(currentDay), 20), "yyyy-MM-dd"));
@@ -121,6 +122,22 @@ export default function Warranties({ clients, settings, notify }: Props) {
     } finally { setBusy(false); }
   }
 
+  async function deleteWarranty(record: WarrantyRecord) {
+    if (busy || confirmDeleteId !== record.id) return;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase().from("warranties").delete().eq("id", record.id).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("Esta garantia não foi encontrada. Atualize a página e tente novamente.");
+      setRecords(current => current.filter(item => item.id !== record.id));
+      setConfirmDeleteId(null);
+      if (source?.id === record.id) setSource(null);
+      notify("Garantia excluída definitivamente.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Não foi possível excluir a garantia.", true);
+    } finally { setBusy(false); }
+  }
+
   async function generate(share: boolean) {
     if (busy || loading || loadError) return;
     if (!clients.some(client => client.id === form.clientId)) return notify("Selecione um cliente cadastrado.", true);
@@ -163,7 +180,8 @@ export default function Warranties({ clients, settings, notify }: Props) {
       <div className="section-head"><div><h3>Garantias salvas</h3><p className="muted">A garantia é apagada definitivamente 20 dias após o vencimento.</p></div><button className="button subtle" onClick={newWarranty}><Plus size={17}/> Nova garantia</button></div>
       {loading ? <p className="muted">Carregando garantias...</p> : loadError ? <p className="warranty-error">Não foi possível abrir o histórico de garantias. A configuração do banco precisa ser concluída.</p> : visibleRecords.length ? <div className="warranty-list">{visibleRecords.map(record => <div className="warranty-row" key={record.id}>
         <div className="warranty-row-main"><strong>{record.form.client.name || "Cliente sem nome"}</strong><span>{record.form.service}</span><small>Emissão: {dateBR(record.issued_on)} · Vigência: {dateBR(record.starts_on)} a {dateBR(record.ends_on)}</small>{record.parent_id && <small>Prorrogação de garantia anterior</small>}</div>
-        <div className="warranty-row-actions"><span className={`warranty-badge ${record.ends_on < today() ? "expired" : ""}`}>{record.ends_on < today() ? "Vencida" : "Vigente"}</span><button className="button subtle" disabled={busy} onClick={() => downloadSaved(record)}><Download size={16}/> PDF</button><button className="button primary" disabled={busy} onClick={() => renew(record)}><RotateCw size={16}/> Prorrogar</button></div>
+        <div className="warranty-row-actions"><span className={`warranty-badge ${record.ends_on < today() ? "expired" : ""}`}>{record.ends_on < today() ? "Vencida" : "Vigente"}</span><button className="button subtle" disabled={busy} onClick={() => downloadSaved(record)}><Download size={16}/> PDF</button><button className="button primary" disabled={busy} onClick={() => renew(record)}><RotateCw size={16}/> Prorrogar</button><button className="button danger-ghost" disabled={busy} aria-expanded={confirmDeleteId === record.id} onClick={() => setConfirmDeleteId(record.id)}><Trash2 size={16}/> Excluir</button></div>
+        {confirmDeleteId === record.id && <div className="warranty-delete-confirm" role="group" aria-label={`Excluir garantia de ${record.form.client.name || "cliente"}`}><span>Excluir definitivamente esta garantia?</span><button className="button danger" disabled={busy} onClick={() => deleteWarranty(record)}><Trash2 size={16}/> Confirmar exclusão</button><button className="button subtle" disabled={busy} onClick={() => setConfirmDeleteId(null)}>Cancelar</button></div>}
       </div>)}</div> : <p className="muted">Nenhuma garantia salva dentro do prazo de exibição.</p>}
     </div>
     <div ref={formRef} className="warranty-form-heading"><h3>{source ? "Prorrogar garantia" : "Nova garantia"}</h3>{source && <p>Os dados anteriores foram preenchidos. Revise e edite as informações antes de salvar o novo certificado.</p>}</div>

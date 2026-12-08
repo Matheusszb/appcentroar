@@ -52,7 +52,7 @@ Não coloque nenhuma dessas chaves privadas no repositório. A migração precis
 - Ao excluir um atendimento, o app remove suas fotos do bucket e o registro do banco.
 - Os lembretes no painel e as notificações push dependem dos dados cadastrados. Não há dados fictícios.
 - Em **Entregas**, cadastre cliente, marca, modelo, quantidade e previsão de chegada. Marque como recebido quando o aparelho chegar; a data real fica registrada. Entregas pendentes e atrasadas aparecem no painel, e cada cliente mostra suas entregas no histórico.
-- Em **Garantias**, cada emissão salva os dados do cliente, serviço e empresa usados no PDF. Você pode baixar novamente ou prorrogar, revisando os campos e salvando um novo certificado. A lista oculta a garantia no 20º dia após o vencimento, e o Supabase Cron apaga definitivamente o registro em sua próxima execução horária.
+- Em **Garantias**, cada emissão salva os dados do cliente, serviço e empresa usados no PDF. Você pode baixar novamente, prorrogar com um novo certificado ou excluir manualmente após confirmar em um segundo botão. A lista oculta a garantia no 20º dia após o vencimento, e o Supabase Cron apaga definitivamente o registro em sua próxima execução horária.
 - Em caso de falta de conexão, o app avisa e mantém a interface instalada disponível. Operações que precisam do banco exigem rede.
 
 ## Verificação
