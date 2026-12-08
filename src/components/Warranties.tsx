@@ -43,7 +43,7 @@ const initialForm = (company: Record<string, string>): WarrantyData => {
     endsOn: format(addDays(parseISO(start), warrantyDays(company)), "yyyy-MM-dd"),
     service: "", equipment: "", brand: "", model: "", serial: "",
     coverage: company.warrantyCoverage || "", terms: company.warrantyTerms || "", notes: "",
-    technician: company.warrantyTechnician || ""
+    technician: company.warrantyTechnician || "", includeSignature: false
   };
 };
 
@@ -82,7 +82,7 @@ export default function Warranties({ clients, settings, notify }: Props) {
     if (!record.client_id || !clients.some(client => client.id === record.client_id)) {
       notify("O cliente desta garantia não está mais cadastrado. Cadastre-o antes de prorrogar.", true); return;
     }
-    const company = withWarrantyDefaults(record.company);
+    const company = withWarrantyDefaults({ ...record.company, warrantySignaturePath: settings?.company?.warrantySignaturePath ?? record.company.warrantySignaturePath });
     const start = record.ends_on >= today() ? format(addDays(parseISO(record.ends_on), 1), "yyyy-MM-dd") : today();
     setSource(record);
     setCompanyForm(company);
@@ -103,7 +103,7 @@ export default function Warranties({ clients, settings, notify }: Props) {
   function setClientField(key: keyof ClientFields, value: string) {
     setForm(current => ({ ...current, client: { ...current.client, [key]: value || null } }));
   }
-  function setField(key: Exclude<keyof WarrantyData, "client" | "clientId">, value: string) {
+  function setField(key: Exclude<keyof WarrantyData, "client" | "clientId" | "includeSignature">, value: string) {
     setForm(current => key === "startsOn" ? {
       ...current, startsOn: value,
       endsOn: value ? format(addDays(parseISO(value), warrantyDays(companyForm)), "yyyy-MM-dd") : ""
@@ -223,6 +223,7 @@ export default function Warranties({ clients, settings, notify }: Props) {
           <label className="field wide">Contato para garantia<input value={companyForm.warrantyContact || ""} onChange={event => setCompanyForm(current => ({ ...current, warrantyContact: event.target.value }))}/></label>
           <label className="field wide">Endereço da empresa<input value={companyForm.address || ""} onChange={event => setCompanyForm(current => ({ ...current, address: event.target.value }))}/></label>
         </div>
+        <div className="warranty-signature-option"><label><input type="checkbox" checked={!!form.includeSignature} disabled={!companyForm.warrantySignaturePath} onChange={event => setForm(current => ({ ...current, includeSignature: event.target.checked }))}/> Incluir minha assinatura no PDF</label><p>{companyForm.warrantySignaturePath ? "A assinatura cadastrada aparece somente quando esta opção estiver marcada." : "Cadastre sua assinatura em Configurações para liberar esta opção."}</p></div>
       </div>
       <div className="panel section-panel warranty-actions"><FileCheck2 size={31}/><div><h3>{source ? "Novo certificado de prorrogação" : "Certificado de garantia"}</h3><p>Ao gerar, a garantia fica salva e você pode baixar o PDF novamente.</p></div><div className="inline-actions"><button className="button primary" disabled={busy || loading || !!loadError || !clients.length} onClick={() => generate(false)}><Download size={17}/> {source ? "Salvar e gerar novo PDF" : "Salvar e gerar PDF"}</button><button className="button subtle" disabled={busy || loading || !!loadError || !clients.length} onClick={() => generate(true)}><Share2 size={17}/> Salvar e compartilhar</button></div></div>
     </div>

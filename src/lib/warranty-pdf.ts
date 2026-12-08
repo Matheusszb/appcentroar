@@ -1,5 +1,6 @@
 import type { ClientFields } from "./types";
 import { dateBR } from "./utils";
+import { supabase } from "./supabase";
 
 export type WarrantyData = {
   clientId: string;
@@ -16,7 +17,19 @@ export type WarrantyData = {
   terms: string;
   notes: string;
   technician: string;
+  includeSignature?: boolean;
 };
+
+async function loadSignature(path: string): Promise<string> {
+  const { data: blob, error } = await supabase().storage.from("service-photos").download(path);
+  if (error || !blob) throw new Error("Não foi possível carregar a assinatura privada para a garantia.");
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new Error("Não foi possível abrir a assinatura."));
+    reader.readAsDataURL(blob);
+  });
+}
 
 async function loadLogo(): Promise<string> {
   const response = await fetch("/logo-ui.webp");
@@ -66,14 +79,15 @@ async function loadFont(path: string): Promise<string> {
   return binary;
 }
 
-export type WarrantyPdfAssets = { logo: string; regular: string; bold: string };
+export type WarrantyPdfAssets = { logo: string; regular: string; bold: string; signature?: string };
 
 export async function createWarrantyPdf(data: WarrantyData, company: Record<string, string>, suppliedAssets?: WarrantyPdfAssets) {
-  const [{ jsPDF }, assets] = await Promise.all([
+  const [{ jsPDF }, assets, signature] = await Promise.all([
     import("jspdf"),
     suppliedAssets ? Promise.resolve(suppliedAssets) : Promise.all([
       loadLogo(), loadFont("/fonts/lato/Lato-Regular.ttf"), loadFont("/fonts/lato/Lato-Bold.ttf")
-    ]).then(([logo, regular, bold]) => ({ logo, regular, bold }))
+    ]).then(([logo, regular, bold]) => ({ logo, regular, bold })),
+    data.includeSignature ? (suppliedAssets?.signature ? Promise.resolve(suppliedAssets.signature) : company.warrantySignaturePath ? loadSignature(company.warrantySignaturePath) : Promise.reject(new Error("Cadastre a assinatura em Configurações antes de incluí-la."))) : Promise.resolve(undefined)
   ]);
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   pdf.addFileToVFS("Lato-Regular.ttf", assets.regular);
@@ -214,8 +228,9 @@ export async function createWarrantyPdf(data: WarrantyData, company: Record<stri
   row([{ label: "Técnico", value: data.technician }, { label: "Empresa", value: company.name || "Centro Ar Climatização" }]);
   row([{ label: "CNPJ", value: company.cnpj }, { label: "Contato", value: company.warrantyContact || company.phone }]);
   block("Endereço da empresa", company.address);
-  ensure(33);
-  y += 17;
+  ensure(signature ? 50 : 33);
+  y += signature ? 40 : 17;
+  if (signature) pdf.addImage(signature, "PNG", left - 13, y - 35, 105, 35.8);
   pdf.setDrawColor(130, 151, 167);
   pdf.line(left, y, left + 77, y);
   pdf.line(right - 77, y, right, y);
