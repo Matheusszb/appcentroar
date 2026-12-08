@@ -95,12 +95,15 @@
 @media(max-width:460px){.delivery-toolbar{flex-direction:column;align-items:stretch}.delivery-toolbar select{width:100%}.delivery-stats .stat-card{padding:10px;min-height:88px}.delivery-stats .stat-card strong{font-size:1.35rem}.delivery-stats .stat-card small{font-size:.66rem}}
 
 /* Certificados de garantia */
+.warranty-history{margin-bottom:25px}.warranty-history .section-head{align-items:flex-start}.warranty-history .section-head h3{margin:0 0 4px}.warranty-history .section-head p{margin:0;font-size:.84rem}.warranty-list{border-top:1px solid var(--line)}
+.warranty-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:17px 2px;border-bottom:1px solid var(--line)}.warranty-row:last-child{border-bottom:0}.warranty-row-main{min-width:0;display:flex;flex-direction:column;gap:5px}.warranty-row-main strong{color:#173d5c}.warranty-row-main span{font-size:.86rem;color:#486780;overflow-wrap:anywhere}.warranty-row-main small{color:#8194a7;font-size:.76rem}.warranty-row-actions{display:flex;align-items:center;gap:8px;flex:none}.warranty-row-actions .button{min-height:38px;padding:8px 11px;font-size:.8rem}.warranty-badge{border-radius:99px;padding:6px 9px;background:#e8f7ed;color:#28814b;font-size:.7rem;font-weight:800}.warranty-badge.expired{background:#fff0e5;color:#a95d25}.warranty-error{background:#fff0ee;color:#a0443c;border-radius:10px;padding:12px;font-size:.84rem;line-height:1.5}.warranty-form-heading{scroll-margin-top:22px;margin:0 0 14px}.warranty-form-heading h3{margin:0;color:#143b5a}.warranty-form-heading p{margin:6px 0 0;color:#71849a;font-size:.84rem}
 .warranty-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
 .warranty-form{min-width:0}.warranty-form>.field{margin-bottom:16px}.warranty-hint{background:#eaf7fc;color:#326680;border-radius:10px;padding:11px 13px;font-size:.82rem;line-height:1.45;margin:0 0 18px}
 .warranty-actions{grid-column:1/-1;display:flex;align-items:center;gap:18px;flex-wrap:wrap;color:#0b85b0}.warranty-actions>div:nth-child(2){flex:1;min-width:200px}.warranty-actions h3{margin:0 0 4px;color:#153a5b}.warranty-actions p{margin:0;color:#8295a6;font-size:.84rem}.warranty-actions .inline-actions{justify-content:flex-end}
 .warranty-settings{margin-top:18px}.warranty-settings>.muted{font-size:.86rem;max-width:720px}.warranty-settings .form-grid{margin-top:18px}
 @media(max-width:900px){.warranty-layout{grid-template-columns:1fr}}
 @media(max-width:760px){.warranty-actions .inline-actions{width:100%;justify-content:stretch}.warranty-actions .button{flex:1}}
+@media(max-width:760px){.warranty-row{align-items:flex-start;flex-direction:column;gap:12px}.warranty-row-actions{width:100%;flex-wrap:wrap}.warranty-history .section-head{flex-wrap:wrap}}
 @media(max-width:460px){.warranty-actions .inline-actions{flex-direction:column}.warranty-actions .button{width:100%}}
 
 /* Caixa de notificações do cabeçalho */

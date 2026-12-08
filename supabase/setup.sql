@@ -1,6 +1,9 @@
 -- Execute no SQL Editor de um projeto Supabase exclusivo da Centro Ar.
 -- Crie o primeiro usuário em Authentication > Users e, depois, insira o UUID dele em public.admins.
 create extension if not exists pgcrypto;
+create extension if not exists pg_cron with schema pg_catalog;
+grant usage on schema cron to postgres;
+grant all privileges on all tables in schema cron to postgres;
 
 create table if not exists public.admins (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -22,6 +25,19 @@ create table if not exists public.deliveries (
   notes text,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
   constraint deliveries_received_date_check check (status <> 'recebido' or received_date is not null)
+);
+create table if not exists public.warranties (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid references public.clients(id) on delete set null,
+  parent_id uuid references public.warranties(id) on delete set null,
+  issued_on date not null,
+  starts_on date not null,
+  ends_on date not null,
+  form jsonb not null check (jsonb_typeof(form) = 'object'),
+  company jsonb not null check (jsonb_typeof(company) = 'object'),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint warranties_dates_check check (ends_on >= starts_on)
 );
 create table if not exists public.services (
   id uuid primary key default gen_random_uuid(),
@@ -72,6 +88,9 @@ create index if not exists photos_service_idx on public.service_photos(service_i
 create index if not exists clients_name_idx on public.clients(lower(name));
 create index if not exists deliveries_client_idx on public.deliveries(client_id);
 create index if not exists deliveries_pending_date_idx on public.deliveries(expected_date) where status = 'pendente';
+create index if not exists warranties_ends_on_idx on public.warranties(ends_on desc);
+create index if not exists warranties_client_idx on public.warranties(client_id);
+create index if not exists warranties_parent_idx on public.warranties(parent_id);
 
 create or replace function public.touch_updated_at() returns trigger
 language plpgsql set search_path = '' as $$
@@ -81,6 +100,8 @@ drop trigger if exists clients_touch on public.clients;
 create trigger clients_touch before update on public.clients for each row execute function public.touch_updated_at();
 drop trigger if exists deliveries_touch on public.deliveries;
 create trigger deliveries_touch before update on public.deliveries for each row execute function public.touch_updated_at();
+drop trigger if exists warranties_touch on public.warranties;
+create trigger warranties_touch before update on public.warranties for each row execute function public.touch_updated_at();
 drop trigger if exists services_touch on public.services;
 create trigger services_touch before update on public.services for each row execute function public.touch_updated_at();
 drop trigger if exists settings_touch on public.app_settings;
@@ -89,6 +110,7 @@ create trigger settings_touch before update on public.app_settings for each row 
 alter table public.admins enable row level security;
 alter table public.clients enable row level security;
 alter table public.deliveries enable row level security;
+alter table public.warranties enable row level security;
 alter table public.services enable row level security;
 alter table public.service_photos enable row level security;
 alter table public.app_settings enable row level security;
@@ -97,10 +119,12 @@ alter table public.sent_notifications enable row level security;
 
 revoke all on public.admins, public.clients, public.services, public.service_photos, public.app_settings from anon;
 revoke all on public.deliveries from anon, authenticated;
+revoke all on public.warranties from anon, authenticated;
 revoke all on public.push_subscriptions, public.sent_notifications from anon;
 grant select on public.admins to authenticated;
 grant select, insert, update, delete on public.clients, public.services, public.service_photos, public.app_settings to authenticated;
 grant select, insert, update, delete on public.deliveries to authenticated;
+grant select, insert, update, delete on public.warranties to authenticated;
 grant select, insert, delete on public.push_subscriptions to authenticated;
 
 create policy "admins can see own membership" on public.admins for select to authenticated
@@ -109,6 +133,9 @@ create policy "admins manage clients" on public.clients for all to authenticated
 using (exists (select 1 from public.admins a where a.user_id = (select auth.uid())))
 with check (exists (select 1 from public.admins a where a.user_id = (select auth.uid())));
 create policy "admins manage deliveries" on public.deliveries for all to authenticated
+using (exists (select 1 from public.admins a where a.user_id = (select auth.uid())))
+with check (exists (select 1 from public.admins a where a.user_id = (select auth.uid())));
+create policy "admins manage warranties" on public.warranties for all to authenticated
 using (exists (select 1 from public.admins a where a.user_id = (select auth.uid())))
 with check (exists (select 1 from public.admins a where a.user_id = (select auth.uid())));
 create policy "admins manage services" on public.services for all to authenticated
@@ -137,6 +164,13 @@ create policy "admins upload private photos" on storage.objects for insert to au
 with check (bucket_id = 'service-photos' and exists (select 1 from public.admins a where a.user_id = (select auth.uid())));
 create policy "admins delete private photos" on storage.objects for delete to authenticated
 using (bucket_id = 'service-photos' and exists (select 1 from public.admins a where a.user_id = (select auth.uid())));
+
+select cron.schedule(
+  'centro-ar-purge-expired-warranties',
+  '5 * * * *',
+  $$delete from public.warranties
+    where ends_on <= ((now() at time zone 'America/Sao_Paulo')::date - 20)$$
+);
 
 -- Depois de criar o usuário administrativo pelo painel Supabase, execute separadamente:
 -- insert into public.admins (user_id) values ('UUID-DO-USUARIO');
