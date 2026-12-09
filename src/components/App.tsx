@@ -232,7 +232,7 @@ export default function App() {
     }
     setSettingsForm(nextSettings);
     setSettings({ id: 1, ...nextSettings, updated_at: new Date().toISOString() });
-    notify("Assinatura salva. Você já pode incluí-la nas garantias.");
+    notify("Assinatura salva. Ela entrará nas ordens de serviço e poderá ser incluída nas garantias.");
   }
 
   const filtered = useMemo(() => services.filter(s => {

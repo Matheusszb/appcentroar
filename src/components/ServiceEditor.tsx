@@ -6,6 +6,7 @@ import type { Client, ClientFields, Equipment, Finance, Notes, Photo, Service, S
 import { DEFAULT_TYPES, PHOTO_CATEGORIES, STATUS, emptyClient, emptyService } from "@/lib/types";
 import { brl, clientName, clientPhone, compressImage, dateBR, mapsUrl, remaining, shortId, total, whatsappUrl } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
+import { loadSignature } from "@/lib/signature";
 
 type Props = {
   service?: Service | null; clients: Client[]; settings: Settings | null; photos: Photo[];
@@ -136,7 +137,9 @@ export default function ServiceEditor({ service, clients, settings, photos, init
   async function makePDF(share = false) {
     if (!service) return;
     try {
-      const { jsPDF } = await import("jspdf");
+      const signaturePath = settings?.company?.warrantySignaturePath;
+      if (!signaturePath) throw new Error("Cadastre a assinatura em Configurações antes de gerar a OS.");
+      const [{ jsPDF }, signature] = await Promise.all([import("jspdf"), loadSignature(signaturePath)]);
       const pdf = new jsPDF(); let y = 20;
       const line = (label: string, value?: string | null) => { if (!value) return; if (y > 268) { pdf.addPage(); y = 20; } pdf.setFont("helvetica", "bold"); pdf.text(`${label}:`, 16, y); pdf.setFont("helvetica", "normal"); const lines = pdf.splitTextToSize(value, 135); pdf.text(lines, 60, y); y += Math.max(8, lines.length * 6); };
       pdf.setFillColor(7, 27, 54); pdf.rect(0, 0, 210, 35, "F");
@@ -165,7 +168,13 @@ export default function ServiceEditor({ service, clients, settings, photos, init
         pdf.addImage(dataUrl, "JPEG", 16, y, 85, 64); y += 72;
       }
       if (y > 240) { pdf.addPage(); y = 25; }
-      y += 20; pdf.line(16, y, 92, y); pdf.line(118, y, 194, y); y += 6; pdf.text("Assinatura do cliente", 16, y); pdf.text("Responsável técnico", 118, y);
+      y += 20;
+      const { width, height } = pdf.getImageProperties(signature);
+      const scale = Math.min(70 / width, 19 / height);
+      const signatureWidth = width * scale;
+      const signatureHeight = height * scale;
+      pdf.addImage(signature, "PNG", 118 + (76 - signatureWidth) / 2, y - signatureHeight, signatureWidth, signatureHeight);
+      pdf.line(16, y, 92, y); pdf.line(118, y, 194, y); y += 6; pdf.text("Assinatura do cliente", 16, y); pdf.text("Responsável técnico", 118, y);
       const filename = `ordem-de-servico-${shortId(service.id)}.pdf`;
       const file = new File([pdf.output("blob")], filename, { type: "application/pdf" });
       if (share && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: `Ordem de serviço ${shortId(service.id)}` });
